@@ -1,0 +1,14 @@
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      CLIP_TOKEN: ${CLIP_TOKEN:?Set a random CLIP_TOKEN with at least 32 characters}
+      CLIP_MAX_MB: 1024
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 1g
+    pids_limit: 96

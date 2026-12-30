@@ -1,0 +1,7 @@
+[Unit]
+Description=Renew ClipHarbor IP certificate
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/clipharbor-tools/acme/bin/certbot renew --non-interactive --quiet --cert-name clipharbor --deploy-hook /opt/clipharbor/deploy/install-cert.sh
