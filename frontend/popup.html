@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>ClipHarbor</title>
+<link rel="stylesheet" href="theme.css">
+<body>
+<header>
+  <span class="logo"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 16v2q0 2 2 2h14q2 0 2-2v-2"/></svg></span>
+  <div><strong>ClipHarbor</strong><small id="host">视频下载助手</small></div>
+  <button class="light" id="settings">设置</button>
+</header>
+<main>
+  <form id="source">
+    <label for="url">视频链接</label>
+    <div class="line"><input type="url" id="url" placeholder="粘贴视频页面地址" required maxlength="4096" autocomplete="off"><button id="parse">解析</button></div>
+    <small>点击解析后，仅将这条链接发给已配置的后端。</small>
+  </form>
+  <p id="notice" role="status" hidden></p>
+  <section id="result" hidden>
+    <div class="line"><img id="cover" hidden alt="" referrerpolicy="no-referrer"><div><strong id="title"></strong><small id="meta"></small></div></div>
+    <div class="caption">选择格式</div>
+    <div id="rows"></div>
+    <label class="check"><input type="checkbox" id="force"> 始终使用后端下载</label>
+    <button class="full" id="get">开始下载</button>
+  </section>
+  <section id="job" hidden>
+    <div class="line"><span class="caption" id="route"></span><button class="light" id="stop">取消</button></div>
+    <strong id="taskTitle"></strong>
+    <progress id="bar" max="100"></progress><small id="status" aria-live="polite"></small>
+  </section>
+</main>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

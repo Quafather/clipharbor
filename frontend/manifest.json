@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "ClipHarbor · 视频下载助手",
+  "version": "0.1.0",
+  "description": "按需解析当前网页，优先直下，必要时由你自己的服务器或本地后端合并音视频。",
+  "permissions": [
+    "activeTab",
+    "downloads",
+    "storage",
+    "alarms"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "ClipHarbor"
+  },
+  "options_page": "options.html",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}

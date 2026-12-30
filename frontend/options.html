@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>连接设置 · ClipHarbor</title>
+<link rel="stylesheet" href="theme.css">
+<body class="options">
+<header><strong>ClipHarbor</strong><small>连接设置</small></header>
+<main>
+  <h1>连接下载后端</h1>
+  <p>可以使用自己的 HTTPS 服务器，或在这台电脑上运行同一套后端。</p>
+  <label class="upload">导入连接文件（JSON）<input id="file" type="file" accept=".json"></label>
+  <form id="setup">
+    <label for="endpoint">服务地址</label>
+    <input type="url" required id="endpoint" placeholder="https://example.com">
+    <button type="button" class="light" id="local">填入本地地址</button>
+    <label for="token">访问密钥</label>
+    <input type="password" required id="token" autocomplete="off" minlength="32">
+    <small>密钥只保存在当前浏览器的扩展存储中。请勿分享连接文件。</small>
+    <button class="full" id="connect">测试连接并保存</button>
+  </form>
+  <p id="notice" role="status" hidden></p>
+</main>
+<script type="module" src="options.js"></script>
+</body>
+</html>
