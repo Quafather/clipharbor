@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ClipHarbor · 视频下载助手",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "按需解析当前网页，优先直下，必要时由你自己的服务器或本地后端合并音视频。",
   "permissions": [
     "activeTab",

@@ -1,6 +1,6 @@
 import { api } from './api.js'
 const $ = id => document.getElementById(id)
-const size = n => n > 0 ? (n / 1048576).toFixed(1) + ' MB' : ''
+const size = n => n > 0 ? (n / 1e6).toFixed(1) + ' MB' : ''
 let video, selected, busy = false
 const stages = { preparing: '后端正在准备', downloading: '后端下载中', merging: '正在合并音视频',
   saving: '正在保存到本机', done: '已保存到下载目录 / ClipHarbor', cancelled: '已取消', failed: '下载失败' }
@@ -8,6 +8,17 @@ const stages = { preparing: '后端正在准备', downloading: '后端下载中'
 function notice(text = '') {
   $('notice').hidden = !text
   $('notice').textContent = text
+}
+
+function updateHint() {
+  $('hint').textContent = video.duration && selected.size
+    ? '预计总码率 ' + (selected.size * 8 / video.duration / 1e6).toFixed(2) + ' Mbps' : ''
+}
+
+function codecName(codec) {
+  if (!codec || codec === 'none') return ''
+  return ({ avc1: 'H.264', h264: 'H.264', hev1: 'H.265', hvc1: 'H.265', hevc: 'H.265',
+    av01: 'AV1', av1: 'AV1', vp09: 'VP9' })[codec.split('.')[0]] || codec.split('.')[0].slice(0, 8)
 }
 
 function show(info) {
@@ -25,18 +36,19 @@ function show(info) {
     radio.name = 'quality'
     radio.type = 'radio'
     radio.checked = !i
-    radio.onchange = () => { selected = f }
+    radio.onchange = () => { selected = f; updateHint() }
     if (!i) selected = f
-    const quality = { source: '原始格式', audio: '仅音频' }[f.key] || f.key + 'p'
+    const quality = { source: '原始格式', audio: '仅音频' }[f.key] || f.key.split('-')[0] + 'p'
     const text = document.createElement('b')
     text.textContent = quality
     const detail = document.createElement('span')
-    detail.textContent = [f.ext.toUpperCase(), f.fps ? Math.round(f.fps) + ' fps' : '', size(f.size)].filter(Boolean).join(' · ')
+    detail.textContent = [f.ext.toUpperCase(), codecName(f.codec), f.fps ? +f.fps.toFixed(2) + ' fps' : '', size(f.size)].filter(Boolean).join(' · ')
     const route = document.createElement('em')
-    route.textContent = f.direct ? '直下优先' : '后端'
+    route.textContent = f.key.endsWith('-small') ? '较小源' : f.direct ? '直下优先' : '后端'
     label.append(radio, text, detail, route)
     $('rows').append(label)
   })
+  updateHint()
   $('result').hidden = false
 }
 

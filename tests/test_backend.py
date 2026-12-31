@@ -21,6 +21,18 @@ def test_adaptive_video():
     assert not list(worker.select_format('720')(info))
 
 
+def test_small_source_requires_same_video_profile():
+    original = stream('main', 'mp4', 'avc1', 'aac', width=1920, height=1080, fps=60)
+    small = dict(original, format_id='efficient', filesize=78, vcodec='av01')
+    others = [dict(small, filesize=50, **change) for change in
+              ({'fps': 30}, {'width': 1440}, {'dynamic_range': 'HDR'}, {'acodec': 'none'})]
+    info = {'formats': others + [small, original]}
+    main, efficient = worker.describe(info)['formats']
+    assert main['key'] == '1080'
+    assert efficient['key'] == '1080-small' and efficient['size'] == 78
+    assert next(worker.select_format('1080-small')(info)) == small
+
+
 def test_direct_and_guard():
     v = stream('v', 'mp4', 'h264', 'aac')
     assert worker.direct_url([v]) == v['url']
@@ -53,6 +65,8 @@ def test_auth_and_rejection(client):
     for url in ('http://127.0.0.1/', 'http://169.254.169.254/', 'file:///x'):
         assert client.post('/api/parse', json=dict(url=url)).status_code == 400
     assert client.post('/api/jobs', json=dict(url='https://example.org', key='-x')).status_code == 422
+    assert client.post('/api/jobs', json=dict(url='https://example.org', key='720',
+                                              compression='balanced')).status_code == 422
     assert client.get('/file/missing').status_code == 404
 
 

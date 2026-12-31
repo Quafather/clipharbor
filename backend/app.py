@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
@@ -81,7 +81,8 @@ class Source(BaseModel):
 
 
 class Selection(Source):
-    key: str = Field(pattern=r'^(source|audio|[1-9][0-9]{0,4})$')
+    key: str = Field(pattern=r'^(source|audio|[1-9][0-9]{0,4}(-small)?)$')
+    model_config = {'extra': 'forbid'}
 
 
 async def validate(source: Source):

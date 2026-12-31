@@ -21,6 +21,7 @@ test('extension: connect, parse, direct, fallback, background completion', async
   const endpoint = 'http://127.0.0.1:' + server.address().port
   const token = 'x'.repeat(40)
   let calls = 0
+  let lastJob
   server.on('request', (req, res) => {
     const json = body => {
       res.setHeader('Content-Type', 'application/json')
@@ -39,7 +40,13 @@ test('extension: connect, parse, direct, fallback, background completion', async
       { key:'720', ext:'mp4', direct:'https://cdn.example.org/demo.mp4', fps:30, size:1000000 },
       { key:'audio', ext:'m4a' }
     ]})
-    if (req.url === '/api/jobs') { calls++; return json({id:'one'}) }
+    if (req.url === '/api/jobs') {
+      calls++
+      let body = ''
+      req.on('data', chunk => { body += chunk })
+      req.on('end', () => { lastJob = JSON.parse(body); json({id:'one'}) })
+      return
+    }
     if (req.url.endsWith('/ticket')) return json({path:'/file/signed'})
     return json({stage:'ready',filename:'media.mp4'})
   })
@@ -87,6 +94,8 @@ test('extension: connect, parse, direct, fallback, background completion', async
     await next.goto(base + '/popup.html')
     await expect(next.locator('#status')).toContainText('已保存', { timeout: 12000 })
     expect(calls).toBe(1)
+    expect(lastJob).toEqual({url:'https://example.org/movie', key:'720'})
+    await expect(next.locator('#compression')).toHaveCount(0)
   } finally {
     server.close()
     await context.close()

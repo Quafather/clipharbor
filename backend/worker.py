@@ -45,6 +45,22 @@ def usable(f):
             and f.get('ext') in MEDIA and safe_url(f.get('url')))
 
 
+def stream_size(parts):
+    sizes = [p.get('filesize') or p.get('filesize_approx') for p in parts]
+    return sum(sizes) if all(sizes) else None
+
+
+def same_profile(a, b):
+    # Do not advertise savings achieved by removing audio, HDR or frames.
+    x, y = a[0], b[0]
+    if not (x.get('width') and x.get('height') and x.get('fps')):
+        return False
+    return (all(x.get(k) == y.get(k) for k in ('width', 'height', 'fps', 'dynamic_range'))
+            and (a[-1].get('acodec') == 'none') == (b[-1].get('acodec') == 'none')
+            and a[-1].get('language') == b[-1].get('language')
+            and a[-1].get('audio_channels') == b[-1].get('audio_channels'))
+
+
 def candidates(info):
     # yt-dlp provides formats from lowest to highest preference.
     formats = [f for f in info.get('formats', []) if usable(f)]
@@ -55,13 +71,17 @@ def candidates(info):
             continue
         height = int(f.get('height') or 0)
         key = str(height) if height else 'source'
-        if key in choices:
-            continue
         parts = [f]
         if f.get('acodec') == 'none' and audio:
             preferred = 'm4a' if f['ext'] == 'mp4' else 'webm'
             parts.append(next((a for a in reversed(audio) if a['ext'] == preferred), audio[-1]))
-        choices[key] = parts
+        if key not in choices:
+            choices[key] = parts
+        elif same_profile(choices[key], parts):
+            smaller = key + '-small'
+            previous = stream_size(choices.get(smaller, choices[key]))
+            if previous and (stream_size(parts) or previous) < previous:
+                choices[smaller] = parts
     if audio:
         choices['audio'] = [audio[-1]]
     return choices
@@ -87,9 +107,9 @@ def direct_url(parts):
 def describe(info):
     rows = []
     for key, parts in candidates(info).items():
-        sizes = [p.get('filesize') or p.get('filesize_approx') for p in parts]
         rows.append(dict(key=key, ext=container(parts), fps=parts[0].get('fps'),
-                         size=sum(sizes) if all(sizes) else None, direct=direct_url(parts)))
+                         codec=parts[0].get('vcodec'), size=stream_size(parts),
+                         direct=direct_url(parts)))
     if not rows:
         raise ValueError('unsupported')
     thumb = info.get('thumbnail')
