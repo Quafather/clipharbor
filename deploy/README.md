@@ -31,7 +31,7 @@ systemctl list-timers clipharbor-renew.timer
 
 安装脚本创建低权限服务用户和 `/etc/clipharbor/service.env`。仅首次生成密钥。通过受信任的 SSH 连接读取该文件的 CLIP_TOKEN 值，在扩展中填写 `https://公网地址` 与密钥。不要把生产配置放入仓库。也可按 [前端说明](../frontend/README.md) 制作私有连接文件。
 
-定时器每天检查两次，续期成功后更新证书副本并重启后端。重启会终止运行中的下载并清空任务索引。查看日志请使用 `journalctl -u clipharbor -u clipharbor-renew`。不要在代理或其他日志中记录票据、Authorization 和原始请求体。
+定时器每天检查两次，续期成功后更新证书副本并重启后端。重启会终止运行中的下载、使旧票据失效，已完成且未过期的文件可以重新申请票据。查看日志请使用 `journalctl -u clipharbor -u clipharbor-renew`。不要在代理或其他日志中记录票据、Authorization 和原始请求体。
 
 ## 3. 更新与停用
 

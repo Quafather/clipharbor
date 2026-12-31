@@ -19,10 +19,20 @@ test('extension: connect, parse, direct, fallback, background completion', async
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const endpoint = 'http://127.0.0.1:' + server.address().port
+  let receivedReferer = ''
+  // Permit only our synthetic loopback media fixture in the test copy.
+  const media = path.join(dir, 'media.js')
+  fs.writeFileSync(media, fs.readFileSync(media, 'utf8').replace('const u = new URL(value)',
+    "const u = new URL(value); if (u.origin === '" + endpoint + "') return u"))
   const token = 'x'.repeat(40)
   let calls = 0
   let lastJob
   server.on('request', (req, res) => {
+    if (req.url === '/index.m3u8') {
+      receivedReferer = req.headers.referer
+      return res.end('#EXTM3U\n#EXTINF:1,\n1.ts\n#EXTINF:1,\n2.ts\n#EXT-X-ENDLIST')
+    }
+    if (req.url.endsWith('.ts')) return res.end(Buffer.alloc(188, 0x47))
     const json = body => {
       res.setHeader('Content-Type', 'application/json')
       res.end(JSON.stringify(body))
@@ -88,7 +98,7 @@ test('extension: connect, parse, direct, fallback, background completion', async
     await expect(page.locator('#status')).toContainText('已保存')
     expect(calls).toBe(0)
     await page.click('#get')
-    await expect(page.locator('#route')).toHaveText('后端处理')
+    await expect(page.locator('#route')).toHaveText('B · 后端中转')
     await page.close()
     const next = await context.newPage()
     await next.goto(base + '/popup.html')
@@ -96,6 +106,46 @@ test('extension: connect, parse, direct, fallback, background completion', async
     expect(calls).toBe(1)
     expect(lastJob).toEqual({url:'https://example.org/movie', key:'720'})
     await expect(next.locator('#compression')).toHaveCount(0)
+    const start = items => next.evaluate(items => chrome.runtime.sendMessage({
+      action:'begin', url:'https://example.org/video', title:'测试片', row:{key:'1080'}, items
+    }), items)
+    const poll = () => next.evaluate(async () => {
+      await chrome.runtime.sendMessage({action:'poll'})
+      return (await chrome.storage.local.get('task')).task
+    })
+    await worker.evaluate(() => {
+      globalThis.saved = []
+      chrome.downloads.download = async ({url,filename}) => {
+        saved.push(filename)
+        return url.includes('missing') ? 602 : url.includes('cancel') ? 603 :
+          url.includes('disk') ? 604 : 601
+      }
+      chrome.downloads.search = async ({id}) => [id === 601 ? {state:'complete'} :
+        {state:'interrupted', error:({602:'SERVER_FORBIDDEN',603:'USER_CANCELED',604:'FILE_NO_SPACE'})[id]}]
+    })
+    const video = {url:'https://cdn.example.org/v', label:'视频', id:'v', ext:'mp4'}
+    const audio = {url:'https://cdn.example.org/a', label:'音频', id:'a', audio:true, ext:'m4a'}
+    await start([video,audio])
+    await poll()
+    expect((await poll()).stage).toBe('done')
+    expect(await worker.evaluate(() => saved)).toEqual(['ClipHarbor/测试片/测试片.mp4','ClipHarbor/测试片/测试片.m4a'])
+    expect(calls).toBe(1)
+    await start([video,{...audio,url:audio.url+'missing'}])
+    await poll()
+    await poll()
+    expect(lastJob.trackId).toBe('a')
+    await poll()
+    expect((await poll()).stage).toBe('done')
+    for (const error of ['cancel','disk']) {
+      await start([{...video,url:video.url+error},audio])
+      expect((await poll()).stage).toBe(error === 'cancel' ? 'cancelled' : 'failed')
+    }
+    expect(calls).toBe(2)
+    await start([{...video,url:endpoint+'/index.m3u8',kind:'hls',headers:{referer:'https://example.org/'}}])
+    await expect.poll(async () => (await poll()).stage).toBe('done')
+    expect(receivedReferer).toBe('https://example.org/')
+    expect(await worker.evaluate(() => saved.at(-1))).toBe('ClipHarbor/测试片.ts')
+    expect(calls).toBe(2)
   } finally {
     server.close()
     await context.close()

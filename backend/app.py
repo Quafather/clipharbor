@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from .worker import public_ip, safe_url
+from .worker import MEDIA, public_ip, safe_url
 
 TOKEN = os.getenv('CLIP_TOKEN', '')
 ROOT = Path(os.getenv('CLIP_DATA', 'data')).resolve()
@@ -47,6 +47,15 @@ async def lifespan(_):
     ROOT.mkdir(parents=True, exist_ok=True)
     for folder in ROOT.glob('clip-*'):
         if folder.is_dir() and (folder / '.clipharbor').is_file():
+            ready = folder / '.ready'
+            if ready.is_file() and ready.stat().st_mtime + TTL > time.time():
+                filename = ready.read_text().strip()
+                if filename in {f'media.{ext}' for ext in MEDIA} and (folder / filename).is_file():
+                    done = asyncio.get_running_loop().create_future()
+                    done.set_result(None)
+                    jobs[folder.name] = dict(stage='ready', filename=filename, task=done,
+                                             expires=ready.stat().st_mtime + TTL)
+                    continue
             shutil.rmtree(folder, ignore_errors=True)
     cleaner = asyncio.create_task(cleanup())
     yield
@@ -81,6 +90,7 @@ class Source(BaseModel):
 
 
 class Selection(Source):
+    trackId: str | None = Field(default=None, min_length=1, max_length=256)
     key: str = Field(pattern=r'^(source|audio|[1-9][0-9]{0,4}(-small)?)$')
     model_config = {'extra': 'forbid'}
 
@@ -162,6 +172,7 @@ async def parse(source: Source):
 async def download(jid, selection, job):
     try:
         filename = await execute(selection.model_dump(), ROOT / jid, job, 1800)
+        (ROOT / jid / '.ready').write_text(filename)
         job.update(stage='ready', filename=filename)
     except asyncio.CancelledError:
         job.update(stage='cancelled')

@@ -6,7 +6,7 @@ from pathlib import Path
 import socket
 import sys
 import time
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urljoin
 
 import yt_dlp
 
@@ -104,22 +104,83 @@ def direct_url(parts):
     return None
 
 
+def track(f):
+    headers = {k.lower(): str(v) for k, v in (f.get('http_headers') or {}).items()}
+    item = dict(id=str(f['format_id']), ext=f['ext'], size=stream_size([f]),
+                language=f.get('language'), codec=f.get('acodec'), kind='file')
+    # Never forward cookies, authentication headers or arbitrary request headers.
+    if f.get('cookies') or {'cookie', 'authorization', 'proxy-authorization'} & headers.keys():
+        return dict(item, reason='源站要求私有凭据')
+    url = f['url']
+    if f['protocol'] == 'm3u8_native':
+        item['kind'] = 'hls'
+    elif f.get('fragments') or f['protocol'] == 'http_dash_segments':
+        chunks = []
+        for frag in f.get('fragments') or []:
+            link = frag.get('url') or frag.get('path')
+            if not link or frag.get('range') or frag.get('byte_range') or frag.get('decrypt_info'):
+                return dict(item, reason='无法还原分片地址或范围')
+            part = urljoin(f.get('fragment_base_url') or url, link)
+            if not safe_url(part) or len(chunks) >= 5000:
+                return dict(item, reason='分片清单不可用')
+            chunks.append(part)
+        if not chunks or sum(map(len, chunks)) > 180000:
+            return dict(item, reason='分片清单为空或过大')
+        item.update(kind='dash', chunks=chunks)
+    item.update(url=url, headers={k: headers[k] for k in ('referer', 'origin')
+                                  if k in headers and safe_url(headers[k])})
+    return item
+
+
 def describe(info):
     rows = []
+    audio = {}
+    budget = 700000
+
+    def bounded(f):
+        nonlocal budget
+        result = track(f)
+        cost = len(json.dumps(result))
+        if cost > budget:
+            return dict(id=result['id'], ext=f['ext'], reason='直连清单过大')
+        budget -= cost
+        return result
+
+    # One best track per language, always including yt-dlp's preferred audio.
+    for f in reversed(info.get('formats', [])):
+        if usable(f) and f.get('vcodec') == 'none' and f.get('acodec') != 'none':
+            lang = f.get('language') or 'und'
+            if lang not in audio:
+                audio[lang] = bounded(f)
+    tracks = {a['id']: a for a in audio.values()}
     for key, parts in candidates(info).items():
+        primary = parts[0]
+        audio_id = None
+        if len(parts) == 2:
+            audio_id = str(parts[1]['format_id'])
+            if audio_id not in tracks:
+                tracks[audio_id] = bounded(parts[1])
         rows.append(dict(key=key, ext=container(parts), fps=parts[0].get('fps'),
                          codec=parts[0].get('vcodec'), size=stream_size(parts),
+                         primary=bounded(primary), audioId=audio_id,
                          direct=direct_url(parts)))
     if not rows:
         raise ValueError('unsupported')
     thumb = info.get('thumbnail')
     return dict(title=str(info.get('title') or 'video')[:300], duration=info.get('duration'),
-                site=info.get('extractor_key'), formats=rows,
+                site=info.get('extractor_key'), formats=rows, audioTracks=list(tracks.values()),
                 thumbnail=thumb if safe_url(thumb) and thumb.startswith('https://') else None)
 
 
-def select_format(key):
+def select_format(key, track_id=None):
     def select(ctx):
+        if track_id is not None:
+            # A retry must never silently substitute a combined video for an audio track.
+            for f in ctx.get('formats', []):
+                if str(f.get('format_id')) == track_id and usable(f):
+                    yield f
+                    return
+            return
         parts = candidates(ctx).get(key)
         if not parts:
             return
@@ -162,7 +223,7 @@ def run(data):
                 outtmpl='media.%(ext)s', fixup='never', max_filesize=limit,
                 progress_hooks=[progress], postprocessor_hooks=[lambda _: emit(stage='merging')])
     if downloading:
-        opts['format'] = select_format(data['key'])
+        opts['format'] = select_format(data['key'], data.get('trackId'))
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(data['url'], download=downloading)
     if info and 'entries' in info:

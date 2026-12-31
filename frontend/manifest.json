@@ -1,18 +1,20 @@
 {
   "manifest_version": 3,
   "name": "ClipHarbor · 视频下载助手",
-  "version": "0.2.0",
-  "description": "按需解析当前网页，优先直下，必要时由你自己的服务器或本地后端合并音视频。",
+  "version": "0.3.0",
+  "minimum_chrome_version": "120",
+  "description": "浏览器优先直下，视频和外部音轨分开保存。仅在需要时由后端补下单条资源。",
   "permissions": [
     "activeTab",
     "downloads",
     "storage",
-    "alarms"
+    "alarms",
+    "offscreen",
+    "declarativeNetRequestWithHostAccess"
   ],
   "optional_host_permissions": [
     "https://*/*",
-    "http://127.0.0.1/*",
-    "http://localhost/*"
+    "http://*/*"
   ],
   "action": {
     "default_popup": "popup.html",

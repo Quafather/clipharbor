@@ -41,13 +41,13 @@ Compose 仅映射本机 8765，浏览器设置使用相同密钥。容器包含 
 | --- | --- |
 | GET /health | 进程存活 |
 | GET /api/check | 验证密钥和 FFmpeg 可用性 |
-| POST /api/parse | 传 `{"url":"https://…"}`，返回标题、封面、时长、格式列表 |
-| POST /api/jobs | 传原始 url 和选中格式的 key，如 `{"url":"https://…","key":"720"}`，返回任务 id |
+| POST /api/parse | 传 `{"url":"https://…"}`，返回标题、封面、时长、格式列表与 audioTracks。每个格式的 primary 是首文件，audioId 指向默认外部音轨。用轨道的 id 作为 trackId |
+| POST /api/jobs | 传 url、key 和 trackId，按格式编号单独补下该轨道，返回任务 id。省略 trackId 时兼容旧版合并请求 |
 | GET /api/jobs/{id} | 当前阶段、字节数、速度、结果或错误 |
 | DELETE /api/jobs/{id} | 取消任务并清理临时目录 |
 | POST /api/jobs/{id}/ticket | 发送 `{}`，完成后取得 5 分钟有效的下载路径 |
 | GET /file/{ticket} | 凭短期票据取回文件，不要分享链接 |
 
-`CLIP_DATA` 指向专用的临时目录，`CLIP_MAX_MB` 默认 1024，限制每条流和最终文件。任务最长 30 分钟，成品保留约 1 小时，服务重启会清理旧的下载任务。分片和合并可能需要成品大小数倍的磁盘空间。
+`CLIP_DATA` 指向专用的临时目录，`CLIP_MAX_MB` 默认 1024，限制每条流和最终文件。任务最长 30 分钟，成品保留约 1 小时，重启会恢复未过期且已完成的文件索引，运行中任务及旧票据不恢复。分片和合并可能需要成品大小数倍的磁盘空间。
 
 这是个人自用服务。只接受常规公网 HTTP(S) 链接，限制 Python 工作进程的网络目的地，未提供完整容器网络隔离或多租户配额。不要作为匿名公共代理开放，避免使用 root 运行后端。对外部署建议另加出口网络策略和请求频率限制。

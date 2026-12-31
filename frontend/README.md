@@ -21,8 +21,10 @@
 ## 文件与权限
 
 - `popup.*` 显示解析结果、格式、任务状态。`activeTab` 只在用户唤起时读取当前链接。封面由浏览器向原站加载，不携带页面 Referer。
-- `options.*` 处理节点和密钥。`optional_host_permissions` 允许在保存时只请求指定的服务站点。不要导入来源不明的配置。
+- `options.*` 处理节点和密钥。`optional_host_permissions` 按需请求后端和媒体域名的访问权限。不要导入来源不明的配置。
 - `background.js` 使用 `downloads` 管理当前任务，使用 `alarms` 在弹窗关闭时继续检查状态。浏览器可见下载记录可能包含临时媒体 URL。
+- `offscreen.js` 用浏览器私有临时存储顺序写入媒体，保存或取消后清理。`declarativeNetRequestWithHostAccess` 仅为扩展自身发往指定媒体源的读取请求临时设置 Referer / Origin，结束后撤销规则。只使用本人信任的解析节点。
+- `media.js` 规划逐轨下载并解析支持的 HLS 点播清单。用户授权的站点访问权限可以在扩展管理页撤回。
 - `api.js` 负责通信，拒绝非本机的明文 HTTP 后端和 API 重定向。
 - `storage.local` 保存连接信息和当前任务，不通过账号同步，未加密。最近一次解析结果保存在浏览器会话内，5 分钟内可复用。清除任务可移除扩展中的任务记录。
 

@@ -33,7 +33,7 @@ export async function api(path, method = 'GET', data, connection) {
 }
 
 export function mediaName(title, ext) {
-  if (!/^(mp4|m4a|mkv|webm|mov|mp3|ogg|opus|flac|wav|aac|m4v)$/.test(ext)) throw Error('不支持的文件类型')
+  if (!/^(mp4|m4a|mkv|webm|mov|mp3|ogg|opus|flac|wav|aac|m4v|ts)$/.test(ext)) throw Error('不支持的文件类型')
   const name = Array.from(title.replace(/[\\/:*?"<>|\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, '_'))
     .slice(0, 52).join('').trim().replace(/^\.+|[. ]+$/g, '')
   return 'ClipHarbor/' + (name || 'video') + '.' + ext

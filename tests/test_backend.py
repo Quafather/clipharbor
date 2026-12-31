@@ -16,6 +16,11 @@ def test_adaptive_video():
     info = {'formats': [a, v]}
     row, audio = worker.describe(info)['formats']
     assert row['direct'] is None and row['size'] == 200
+    assert row['primary']['url'] == v['url'] and row['audioId'] == 'a'
+    assert worker.describe(info)['audioTracks'][0]['url'] == a['url']
+    assert list(worker.select_format('1080', 'a')(info)) == [a]
+    assert list(worker.select_format('1080', 'v')(info)) == [v]
+    assert list(worker.select_format('1080', 'missing')(info)) == []
     assert audio['key'] == 'audio'
     assert next(worker.select_format('1080')(info))['requested_formats'] == [v, a]
     assert not list(worker.select_format('720')(info))
@@ -38,6 +43,11 @@ def test_direct_and_guard():
     assert worker.direct_url([v]) == v['url']
     v['http_headers'] = {'Referer': 'https://example.org'}
     assert worker.direct_url([v]) is None
+    assert worker.track(v)['headers'] == {'referer': 'https://example.org'}
+    assert 'url' not in worker.track(dict(v, http_headers={'Cookie':'private'}))
+    chunks = worker.track(dict(v, protocol='http_dash_segments',
+                               fragments=[{'path': 'init'}, {'path':'media'}]))
+    assert chunks['chunks'] == ['https://example.org/init', 'https://example.org/media']
     assert not worker.safe_url('file:///etc/passwd')
     assert not worker.safe_url('https://user@example.org/')
     assert not worker.safe_url('https://localhost:8000/')
