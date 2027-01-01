@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>下载管理 · ClipHarbor</title>
+<link rel="icon" href="icon48.png">
+<link rel="stylesheet" href="manager.css">
+<body>
+<aside>
+  <div class="brand"><img src="icon48.png" alt="">ClipHarbor</div>
+  <p>下载队列</p>
+  <nav id="filters"></nav>
+  <p>偏好设置</p>
+  <button id="preferences" data-icon="settings">下载设置</button>
+  <button id="connection" data-icon="server">后端连接</button>
+  <footer><i></i><span id="node">尚未配置后端</span></footer>
+</aside>
+<main>
+  <header><div><h1 id="heading">全部任务</h1><span id="summary"></span></div>
+    <button class="primary" id="new" data-icon="plus">新建下载</button>
+  </header>
+  <div class="toolbar">
+    <label data-icon="search"><input id="search" type="search" placeholder="搜索标题或来源" aria-label="搜索标题或来源"></label>
+    <button id="clear" data-icon="trash">清除历史</button>
+  </div>
+  <div id="list"></div>
+  <section id="empty">
+    <div class="art"><svg viewBox="0 0 180 108" fill="none" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="90" cy="52" r="46" fill="#ddf4ec"/>
+      <path d="M23 53h14m100-22h16M48 19v8m-4-4h8m86 49v10m-5-5h10" stroke="#71bda8" stroke-width="3"/>
+      <path d="M47 70l16-28h54l16 28v18H47Z" fill="#9bdeca" stroke="#12504e" stroke-width="3"/>
+      <path d="M47 69h29l6 8h16l6-8h29v19H47Z" fill="#fff" stroke="#12504e" stroke-width="3"/>
+      <circle cx="90" cy="36" r="24" fill="#067663"/><path d="M90 24v23m-10-9 10 10 10-10" stroke="#fff" stroke-width="4"/>
+    </svg></div>
+    <h2 id="emptyTitle">还没有下载任务</h2>
+    <p id="emptyText">粘贴视频链接，或点击播放器旁的下载按钮。</p>
+  </section>
+  <div role="status" id="note" hidden></div>
+</main>
+<dialog id="dialog">
+  <form id="form">
+    <h2>下载设置</h2>
+    <label>同时下载的任务数<select id="parallel"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+    <label>每条轨道的并发连接<select id="threads"><option value="0">自动 · 1–8</option><option value="1">1 · 单连接</option><option>4</option><option>8</option><option>16</option></select></label>
+    <small>自动模式按分片数量和请求成功情况调整。源站不支持分段时使用单连接。设置对新启动的下载生效。</small>
+    <label><input id="retry" type="checkbox">失败分片最多再试两次</label>
+    <label><input id="buttons" type="checkbox">显示播放器下载按钮（刷新网页生效）</label>
+    <small>已适配 B 站和 YouTube。其他网站请在扩展弹窗中按站点开启。</small>
+    <div class="actions"><button id="close" type="button">取消</button><button class="primary">保存设置</button></div>
+  </form>
+</dialog>
+<script type="module" src="manager.js"></script>
+</body>
+</html>

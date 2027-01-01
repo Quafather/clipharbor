@@ -1,10 +1,10 @@
 import { api } from './api.js'
 import { plan, permissionsFor } from './media.js'
+import { defaults, stages, finished, speed, bytes } from './jobs.js'
 const $ = id => document.getElementById(id)
 const size = n => n > 0 ? (n / 1e6).toFixed(1) + ' MB' : ''
-let video, selected, busy = false
-const stages = { starting:'正在启动', fetching:'浏览器正在读取媒体', preparing: '后端正在准备', downloading: '后端下载中', merging: '正在整理文件',
-  saving: '正在保存到本机', done: '已保存到下载目录 / ClipHarbor', cancelled: '已取消', failed: '下载失败' }
+let video, selected, busy = false, shownId
+const preferences = {...defaults,...(await chrome.storage.local.get('preferences')).preferences}
 
 function notice(text = '') {
   $('notice').hidden = !text
@@ -70,10 +70,10 @@ function show(info) {
 async function refresh() {
   const { task: t } = await chrome.storage.local.get('task')
   $('job').hidden = !t
-  busy = t && !['done', 'failed', 'cancelled'].includes(t.stage)
-  $('get').disabled = !!busy
+  busy = t && !finished(t)
   if (!t) return
-  $('route').textContent = t.route
+  shownId = t.uid
+  $('route').textContent = t.route || '等待中'
   $('why').textContent = (t.reasons || []).join(' · ')
   $('taskTitle').textContent = t.title
   $('stop').textContent = busy ? '取消' : '清除'
@@ -85,7 +85,8 @@ async function refresh() {
     suffix = ' · ' + pct + '% · ' + size(t.total)
   } else $('bar').removeAttribute('value')
   const prefix = t.count > 1 ? (busy ? (t.index + 1) + '/' + t.count + ' ' + t.label : t.completed + '/' + t.count) + ' · ' : ''
-  $('status').textContent = prefix + (t.error || stages[t.stage] + suffix)
+  const rate = t.tracks?.reduce((n,p) => n + speed(p),0)
+  $('status').textContent = prefix + (t.error || stages[t.stage] + suffix) + (rate ? ' · ' + bytes(rate)+'/s' : '')
 }
 
 async function send(action, data = {}) {
@@ -94,7 +95,8 @@ async function send(action, data = {}) {
   await refresh()
 }
 $('settings').onclick = () => chrome.runtime.openOptionsPage()
-$('stop').onclick = () => send(busy ? 'cancel' : 'dismiss')
+$('manager').onclick = () => chrome.tabs.create({url:chrome.runtime.getURL('manager.html')})
+$('stop').onclick = () => send(busy ? 'cancel' : 'dismiss', {uid:shownId})
 $('get').onclick = async () => {
   $('get').disabled = true
   notice()
@@ -102,11 +104,13 @@ $('get').onclick = async () => {
     const audio = Array.from($('tracks').querySelectorAll(':checked'), box => box.value)
     const items = plan(video, selected, audio)
     const force = $('force').checked
-    const origins = permissionsFor(items)
-    if (!force && origins.length) await chrome.permissions.request({origins})
-    await send('begin', { url: video.url, title: video.title, row: {key:selected.key}, items, force })
+    const origins = permissionsFor(items, preferences.threads !== 1)
+    let range = false
+    if (!force && origins.length) range = await chrome.permissions.request({origins})
+    await send('begin', { url: video.url, title: video.title, site:video.site, row: {key:selected.key}, items, force, range })
     $('job').scrollIntoView()
   } catch (e) { notice(e.message); await refresh() }
+  finally { $('get').disabled = false }
 }
 $('url').oninput = () => { $('result').hidden = true; notice() }
 $('source').onsubmit = async event => {
@@ -133,11 +137,47 @@ if (connection) $('host').textContent = new URL(connection.endpoint).host
 else notice('首次使用，请点右上角「设置」导入连接文件。')
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
 const { video: last } = await chrome.storage.session.get('video')
-if (/^https?:\/\//i.test(tab?.url)) $('url').value = tab.url
-if (last && Date.now() - last.time < 300000 && (!$('url').value || last.url === $('url').value)) {
+const ticket = new URLSearchParams(location.search).get('player')
+if (ticket) {
+  const link = (await chrome.storage.session.get(ticket))[ticket]
+  await chrome.storage.session.remove(ticket)
+  if (link) $('url').value = link
+  document.body.style.width = '100%'
+} else if (/^https?:\/\//i.test(tab?.url)) {
+  $('url').value = tab.url
+  const u = new URL(tab.url)
+  if (!['www.bilibili.com','www.youtube.com'].includes(u.hostname)) {
+    const pattern = u.protocol + '//' + u.hostname + '/*'
+    const button = $('inject')
+    button.hidden = false
+    let registered = (await chrome.scripting.getRegisteredContentScripts()).find(s => s.matches.includes(pattern))
+    if (registered) button.textContent = '关闭本站播放器下载按钮'
+    button.onclick = async () => {
+      try {
+        if (registered) {
+          await chrome.scripting.unregisterContentScripts({ids:[registered.id]})
+          await chrome.tabs.sendMessage(tab.id,{action:'detach'}).catch(() => {})
+          registered = null
+          button.textContent = '在本站启用播放器下载按钮'
+          return
+        }
+        if (!await chrome.permissions.request({origins:[pattern]})) return
+        const script = {id:'player-'+crypto.randomUUID(),matches:[pattern],js:['player.js']}
+        await chrome.scripting.registerContentScripts([script])
+        registered = script
+        button.textContent = '关闭本站播放器下载按钮'
+        await chrome.scripting.executeScript({target:{tabId:tab.id},files:['player.js']})
+      } catch (e) { notice(e.message) }
+    }
+  }
+}
+if (location.search === '?new=1') {
+  document.body.style.width = '100%'
+  $('url').focus()
+} else if (last && Date.now() - last.time < 300000 && (!$('url').value || last.url === $('url').value)) {
   $('url').value = last.url
   show(last)
-}
+} else if (ticket && connection && $('url').value) $('source').requestSubmit()
 await refresh()
 let polling = false
 setInterval(async () => {

@@ -20,6 +20,8 @@ button:hover,.upload:hover { filter:brightness(1.13) }
 button:disabled { opacity:.55; cursor:wait }
 .light { margin-left:auto; background:#e4f0f1; color:#174753; padding:6px 10px; font-size:12px }
 header button.light { background:#284858; color:white }
+#settings { margin-left:0 }
+#inject { margin-top:10px }
 .full { width:100%; padding:12px; font-size:15px }
 section { padding:13px; background:white; border:1px solid var(--line); border-radius:14px }
 section .line { margin-top:0; margin-bottom:10px }

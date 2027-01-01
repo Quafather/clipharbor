@@ -27,8 +27,8 @@ $('setup').onsubmit = async e => {
     const token = $('token').value.trim()
     const origins = [new URL(endpoint).origin.replace(/:\d+$/, '') + '/*']
     if (!await chrome.permissions.request({ origins })) throw Error('需要授权访问所选后端')
-    const { task, connection: old } = await chrome.storage.local.get(['task', 'connection'])
-    if (task && !['failed', 'cancelled', 'done'].includes(task.stage)) throw Error('请先完成或取消当前任务')
+    const { jobs = [], connection: old } = await chrome.storage.local.get(['jobs', 'connection'])
+    if (jobs.some(t => ['queued','running'].includes(t.stage))) throw Error('请先完成或取消当前任务')
     const result = await api('/api/check', 'GET', null, { endpoint, token })
     if (result.ok !== true) throw Error('后端响应有误')
     await chrome.storage.local.set({ connection: { endpoint, token } })

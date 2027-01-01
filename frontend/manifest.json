@@ -1,12 +1,14 @@
 {
   "manifest_version": 3,
   "name": "ClipHarbor · 视频下载助手",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "minimum_chrome_version": "120",
-  "description": "浏览器优先直下，视频和外部音轨分开保存。仅在需要时由后端补下单条资源。",
+  "description": "多任务下载管理、分段加速与播放器下载按钮。浏览器优先直下，视频和音频分别保存。",
   "permissions": [
     "activeTab",
     "downloads",
+    "downloads.open",
+    "scripting",
     "storage",
     "alarms",
     "offscreen",
@@ -21,6 +23,10 @@
     "default_title": "ClipHarbor"
   },
   "options_page": "options.html",
+  "content_scripts": [{
+    "matches":["https://www.bilibili.com/*","https://www.youtube.com/*"],
+    "js":["player.js"]
+  }],
   "background": {
     "service_worker": "background.js",
     "type": "module"

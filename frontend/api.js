@@ -28,7 +28,7 @@ export async function api(path, method = 'GET', data, connection) {
     throw Error('无法连接后端，请检查网络、地址和站点权限')
   }
   const body = await res.json().catch(() => null)
-  if (!res.ok || !body) throw Error(typeof body?.detail === 'string' ? body.detail : '请求失败 (' + res.status + ')')
+  if (!res.ok || !body) throw Object.assign(Error(typeof body?.detail === 'string' ? body.detail : '请求失败 (' + res.status + ')'), {status:res.status})
   return body
 }
 

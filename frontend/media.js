@@ -1,5 +1,5 @@
 export function plan(info, row, selectedAudio) {
-  const first = row.primary || {url: row.direct, ext: row.ext, kind: 'file', reason: '旧后端没有提供直链'}
+  const first = row.primary || {url: row.direct, size:row.size, ext: row.ext, kind: 'file', reason: '旧后端没有提供直链'}
   const items = [{...first, label: row.key === 'audio' ? '音频' : '视频'}]
   if (row.audioId) {
     const tracks = (info.audioTracks || []).filter(a => selectedAudio.includes(a.id))
@@ -24,10 +24,10 @@ export function needsFetch(part) {
   return part.kind === 'dash' || part.kind === 'hls' || Object.keys(part.headers || {}).length > 0
 }
 
-export function permissionsFor(items) {
+export function permissionsFor(items, range = false) {
   const origins = new Set()
   for (const p of items) {
-    if (!p.url || !needsFetch(p)) continue
+    if (!p.url || !(needsFetch(p) || (range && (!p.size || p.size > 2097152)))) continue
     for (const link of [p.url, ...(p.chunks || [])]) {
       try { origins.add(allowed(link).origin + '/*') } catch {}
     }
